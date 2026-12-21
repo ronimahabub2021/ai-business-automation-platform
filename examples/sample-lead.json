@@ -1,0 +1,3 @@
+{"name": "Demo Customer", "phone": "01712345678", "email": "demo@example.com",
+ "message": "I want to order, price please, urgent, budget 5000",
+ "source": "demo-example", "is_demo": true}
