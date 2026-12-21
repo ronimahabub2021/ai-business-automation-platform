@@ -1,0 +1,8 @@
+flowchart LR
+  Form[Website form / chat] -->|webhook| N8N[n8n workflows]
+  N8N -->|POST /api/v1/leads, /orders| API[FastAPI backend]
+  API --> DB[(SQLite default / PostgreSQL via DATABASE_URL)]
+  API --> Logs[automation_logs]
+  Admin[Admin dashboard static HTML/JS] -->|X-API-Key| API
+  API -->|approve / reject| Queue[Human approval queue]
+  API -.->|optional stub, never fake-sent| Notify[Telegram / Email]
