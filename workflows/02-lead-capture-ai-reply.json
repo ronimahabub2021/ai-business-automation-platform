@@ -1,0 +1,231 @@
+{
+  "name": "Lead Capture + AI Reply Draft (Demo) - Scoring & Intent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🎯 Lead Capture + AI Reply Draft (Demo)\n\nScores and classifies a demo lead, then drafts a reply from templates — **works with zero credentials and no external AI call.**\n\n### Setup\n1. Import this file into n8n.\n2. **Execute workflow**, then POST `examples/sample-lead.json` to the test webhook URL.\n3. Response includes intent, score (0–100), priority and a draft reply.\n4. Optional: enable the disabled **HTTP Request (Optional LLM)** node, replace the placeholder URL, and add **your own** LLM API credential in n8n to generate replies with a real model. Never commit API keys to Git.\n\n⚠️ Demo project by Md. Roni Mahabub — sample data only.\n\n## Platform API integration\nLeads are also POSTed to the AI Business Automation Platform API (`http://host.docker.internal:8000/api/v1/leads`) where they are re-scored and stored with a draft reply. Replace `YOUR_ADMIN_API_KEY` header value with your own ADMIN_API_KEY (public intake does not require it), or use an n8n Header Auth credential. If the API is down the node continues so the webhook still responds — check execution history. Demo/sample data only.",
+        "height": 380,
+        "width": 680,
+        "color": 4
+      },
+      "id": "f97a66db-be1c-4e31-ad84-af2f0ae7263a",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-capture-demo",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "abf915ea-8569-4aff-91ff-4174f898acc9",
+      "name": "Webhook - New Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7bb76a29-c21a-4655-889a-01ddd1e9caae"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Score a demo lead and classify intent by keywords. Template reply only — no external AI call, no credentials.\nconst input = $input.first().json;\nconst body = input.body ?? input;\n\nconst name = String(body.name ?? '').trim();\nconst email = String(body.email ?? '').trim();\nconst phone = String(body.phone ?? '').replace(/[\\s-]/g, '');\nconst message = String(body.message ?? '').trim();\nconst source = String(body.source ?? 'website-form');\nconst budget = Number(body.budget ?? 0);\nconst text = (message + ' ' + String(body.service ?? '')).toLowerCase();\n\nconst intents = [\n  ['pricing', ['price','cost','charge','fee','দাম','খরচ','কত টাকা']],\n  ['order', ['order','buy','purchase','অর্ডার','কিনতে']],\n  ['course', ['course','training','class','learn','কোর্স','শিখতে','ট্রেনিং']],\n  ['support', ['problem','issue','help','not working','সমস্যা','সাহায্য']],\n  ['partnership', ['partner','reseller','agency','client project','automation for my business']],\n];\nlet intent = 'general';\nfor (const [label, words] of intents) {\n  if (words.some(w => text.includes(w))) { intent = label; break; }\n}\n\nlet score = 10;\nif (name) score += 10;\nif (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) score += 20;\nif (/^(\\+880|880|0)1[3-9]\\d{8}$/.test(phone)) score += 20;\nif (message.length >= 40) score += 15; else if (message.length >= 10) score += 8;\nif (budget >= 50000) score += 20; else if (budget > 0) score += 10;\nif (['urgent','asap','today','জরুরি','আজকেই'].some(w => text.includes(w))) score += 5;\nscore = Math.min(score, 100);\n\nconst priority = score >= 70 ? 'high' : score >= 45 ? 'medium' : 'low';\n\nconst replies = {\n  pricing: 'Thanks for asking about pricing. Please share your exact requirement and we will send a clear quotation with no hidden charges.',\n  order: 'Thanks for your order interest. Please confirm the product, quantity and delivery address so we can process it.',\n  course: 'Thanks for your interest in training. Please tell us your current level and preferred schedule, and we will suggest the right batch.',\n  support: 'Sorry for the trouble. Please share a screenshot or the exact error message and we will help you step by step.',\n  partnership: 'Thanks for reaching out about working together. Please share your business type and the process you want to automate.',\n  general: 'Thanks for your message. We have received it and will reply with the next steps shortly.',\n};\nconst firstName = name ? name.split(' ')[0] : 'there';\nconst draftReply = `Hello ${firstName}, ${replies[intent]} (Demo reply — review before sending.)`;\n\nreturn [{ json: {\n  demo: true, sampleData: true,\n  lead: { name, email, phone, message, source, budget },\n  intent, score, priority, draftReply,\n} }];"
+      },
+      "id": "b0123bf7-246b-43a0-96a6-517c6fcf7f6f",
+      "name": "Code - Score & Classify Lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "edc19ab7-0ae9-42f2-8d87-6e2b833e0bcf",
+              "name": "replyStatus",
+              "value": "template-generated (no external AI call)",
+              "type": "string"
+            },
+            {
+              "id": "7807e542-6c79-4b0a-bcee-32cd85141c4f",
+              "name": "nextAction",
+              "type": "string",
+              "value": "={{ $json.priority === 'high' ? 'Call within 1 hour (demo rule)' : $json.priority === 'medium' ? 'Reply today (demo rule)' : 'Add to nurture list (demo rule)' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e0fc7570-133d-4e5b-bfb3-89c9eb0caa69",
+      "name": "Edit Fields - Reply Draft",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-LLM-API-ENDPOINT.example.com/v1/chat",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_API_KEY_HERE"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead: $json.lead, intent: $json.intent, instruction: 'Draft a short, polite reply in the lead language.' }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "765f1c4a-ad88-4a07-99dc-4ae6a9b639bd",
+      "name": "HTTP Request - Optional LLM (Disabled)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "disabled": true,
+      "notes": "OPTIONAL: replace placeholder URL + add your own LLM credential in n8n, then enable. Never commit real keys."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, demo: true, sampleData: true, intent: $json.intent, score: $json.score, priority: $json.priority, draftReply: $json.draftReply, replyStatus: $json.replyStatus, nextAction: $json.nextAction, lead: $json.lead }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "0031cb68-aba1-405d-a1ac-44fe6e609d80",
+      "name": "Respond - Lead Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/leads",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "YOUR_ADMIN_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({name: $('Code - Score & Classify Lead').first().json.name, phone: $('Code - Score & Classify Lead').first().json.phone, email: $('Code - Score & Classify Lead').first().json.email || null, message: $('Code - Score & Classify Lead').first().json.message, source: 'n8n-lead-workflow', is_demo: true}) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "04226fa2-168d-48aa-9114-8d6b2b2dd05c",
+      "name": "HTTP - Save Lead to Platform API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        220
+      ],
+      "onError": "continueRegularOutput",
+      "disabled": false
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook - New Lead": {
+      "main": [
+        [
+          {
+            "node": "Code - Score & Classify Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Score & Classify Lead": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Reply Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Reply Draft": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Save Lead to Platform API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request - Optional LLM (Disabled)": {
+      "main": [
+        [
+          {
+            "node": "Respond - Lead Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Save Lead to Platform API": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request - Optional LLM (Disabled)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Dhaka",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "name": "Daily Reminder to Telegram (Demo) - 9 AM Asia/Dhaka",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 🔔 Daily Reminder to Telegram (Demo)\n\nSends a daily 9:00 AM (Asia/Dhaka) reminder to your own Telegram chat. Demo/sample data only.\n\n### Setup\n1. Create your own bot with **@BotFather** in Telegram.\n2. In n8n, add a **Telegram credential** with your bot token — enter it only inside n8n, never commit it to Git or share it.\n3. In the Telegram node, replace `YOUR_CHAT_ID` with your own chat ID and select your credential.\n4. Test with **Manual Trigger (Test)** → Execute workflow. The message should arrive in Telegram.\n5. Activate the workflow for the daily 9:00 AM schedule.\n\n⚠️ Demo project by Md. Roni Mahabub. This file contains no token or credential.",
+        "height": 380,
+        "width": 640,
+        "color": 4
+      },
+      "id": "7104e260-5d2c-4787-b9b0-07c329a20878",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fa7664f7-d4ea-48b1-aed1-75fffc0634c3",
+      "name": "Manual Trigger (Test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "f3bb3072-66b5-472e-9e70-4e3498723440",
+      "name": "Schedule Trigger (Daily 9 AM)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "84565afd-01b8-4e6f-b178-3014d1d0d203",
+              "name": "title",
+              "value": "Daily Reminder - DemoShop (Demo)",
+              "type": "string"
+            },
+            {
+              "id": "641adaaf-04c0-4356-8edf-9e5d069d387e",
+              "name": "shop",
+              "value": "DemoShop (Demo)",
+              "type": "string"
+            },
+            {
+              "id": "57956f5e-212c-4486-a413-c9d9562e29e5",
+              "name": "message",
+              "value": "=🔔 DemoShop (Demo) — Daily Reminder\nআসসালামু আলাইকুম! আজকের তারিখ ও সময়: {{ $now.setZone('Asia/Dhaka').toFormat('dd LLL yyyy, hh:mm a') }} (Asia/Dhaka)\nআজকের কাজগুলো check করে নিন।\n— এটা demo/sample reminder, DemoShop-এর জন্য তৈরি।",
+              "type": "string"
+            },
+            {
+              "id": "8080df08-820d-42b7-a413-4473707b3f78",
+              "name": "dateTime",
+              "value": "={{ $now.setZone('Asia/Dhaka').toFormat('dd LLL yyyy, hh:mm a') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "af4ff944-87a3-4e33-89d3-74a582ca54ce",
+      "name": "Edit Fields - Reminder Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_CHAT_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "25e9c400-5eaf-4b1b-a07a-40782129ee2f",
+      "name": "Telegram - Send Reminder",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        640,
+        100
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger (Test)": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Reminder Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger (Daily 9 AM)": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields - Reminder Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields - Reminder Message": {
+      "main": [
+        [
+          {
+            "node": "Telegram - Send Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Dhaka",
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
