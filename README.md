@@ -7,6 +7,8 @@ queue, follow-up scheduling, execution logs and an admin dashboard.
 > `demo-seed`). The ৳60 delivery fee is a demo value, not a real business rate.
 > No customers, revenue or performance metrics are claimed.
 
+**Live Demo:** https://ai-business-automation-platform-rmqc.onrender.com (Render free tier — first load may take ~50s to wake)
+ 
 ## Problem → Solution → Result
 
 **Problem:** Small businesses collect leads and orders through forms, chat and
@@ -171,3 +173,4 @@ LinkedIn: https://www.linkedin.com/in/ronimahabub ·
 Email: ronimahabub2021@gmail.com
 
 MIT License — see [LICENSE](LICENSE).
+**Live Demo:** https://ai-business-automation-platform-rmqc.onrender.**Live Demo:** https://ai-business-automation-platform-rmqc.onrender.com (Render free tier — first 
