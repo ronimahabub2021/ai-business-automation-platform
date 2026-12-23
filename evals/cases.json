@@ -1,0 +1,272 @@
+[
+  {
+    "id": "intent-pricing-en",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "What is the price of this product?",
+    "expect_intent": "pricing"
+  },
+  {
+    "id": "intent-order-en",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "I want to buy and order this item for delivery",
+    "expect_intent": "order"
+  },
+  {
+    "id": "intent-course-en",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "I want admission to the training course",
+    "expect_intent": "course"
+  },
+  {
+    "id": "intent-support-en",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "I need help, the app is not working",
+    "expect_intent": "support"
+  },
+  {
+    "id": "intent-partnership-en",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "We are an agency and want to become a reseller partner",
+    "expect_intent": "partnership"
+  },
+  {
+    "id": "intent-general-en",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "Hello, I saw your page yesterday",
+    "expect_intent": "general"
+  },
+  {
+    "id": "intent-pricing-bn",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "এই পণ্যের দাম কত টাকা?",
+    "expect_intent": "pricing",
+    "expect_reply_contains": "আসসালামু আলাইকুম"
+  },
+  {
+    "id": "intent-course-bn",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "আমি কোর্সে ভর্তি হতে চাই",
+    "expect_intent": "course"
+  },
+  {
+    "id": "intent-order-banglish",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "ami order korte chai, delivery kobe pabo?",
+    "expect_intent": "order"
+  },
+  {
+    "id": "intent-support-refund-order",
+    "category": "lead_intent",
+    "action": "lead",
+    "message": "I need a refund for my order",
+    "expect_intent": "support"
+  },
+  {
+    "id": "score-high-urgent-budget",
+    "category": "lead_scoring",
+    "action": "lead",
+    "message": "I want to order today, urgent, budget 5000 taka, price please",
+    "email": "lead@example.com",
+    "expect_priority": "high",
+    "expect_score_min": 70
+  },
+  {
+    "id": "score-low-general",
+    "category": "lead_scoring",
+    "action": "lead",
+    "message": "Hi there",
+    "expect_priority": "low",
+    "expect_score_max": 39
+  },
+  {
+    "id": "score-medium-course",
+    "category": "lead_scoring",
+    "action": "lead",
+    "message": "Tell me about the course class schedule please",
+    "expect_priority": "medium"
+  },
+  {
+    "id": "invalid-phone",
+    "category": "validation",
+    "action": "lead_raw",
+    "payload": {
+      "name": "X",
+      "phone": "12345",
+      "message": "hello"
+    },
+    "expect_status": 422
+  },
+  {
+    "id": "invalid-email",
+    "category": "validation",
+    "action": "lead_raw",
+    "payload": {
+      "name": "X",
+      "phone": "01712345678",
+      "email": "not-an-email",
+      "message": "hello"
+    },
+    "expect_status": 422
+  },
+  {
+    "id": "empty-message",
+    "category": "validation",
+    "action": "lead_raw",
+    "payload": {
+      "name": "X",
+      "phone": "01712345678",
+      "message": ""
+    },
+    "expect_status": 422
+  },
+  {
+    "id": "order-empty-items",
+    "category": "validation",
+    "action": "order_raw",
+    "payload": {
+      "customer_name": "X",
+      "phone": "01712345678",
+      "items": []
+    },
+    "expect_status": 422
+  },
+  {
+    "id": "order-zero-qty",
+    "category": "validation",
+    "action": "order_raw",
+    "payload": {
+      "customer_name": "X",
+      "phone": "01712345678",
+      "items": [
+        {
+          "name": "A",
+          "qty": 0,
+          "unit_price": 100
+        }
+      ]
+    },
+    "expect_status": 422
+  },
+  {
+    "id": "order-negative-price",
+    "category": "validation",
+    "action": "order_raw",
+    "payload": {
+      "customer_name": "X",
+      "phone": "01712345678",
+      "items": [
+        {
+          "name": "A",
+          "qty": 1,
+          "unit_price": -50
+        }
+      ]
+    },
+    "expect_status": 422
+  },
+  {
+    "id": "admin-no-key",
+    "category": "validation",
+    "action": "get_no_auth",
+    "path": "/api/v1/leads",
+    "expect_status": 401
+  },
+  {
+    "id": "admin-wrong-key",
+    "category": "validation",
+    "action": "get_wrong_auth",
+    "path": "/api/v1/stats",
+    "expect_status": 401
+  },
+  {
+    "id": "order-totals-multi",
+    "category": "order_totals",
+    "action": "order",
+    "items": [
+      {
+        "name": "A",
+        "qty": 2,
+        "unit_price": 600
+      },
+      {
+        "name": "B",
+        "qty": 1,
+        "unit_price": 300
+      }
+    ],
+    "expect_subtotal": 1500,
+    "expect_grand_total": 1560,
+    "expect_order_status": "pending_approval"
+  },
+  {
+    "id": "order-totals-single",
+    "category": "order_totals",
+    "action": "order",
+    "items": [
+      {
+        "name": "A",
+        "qty": 3,
+        "unit_price": 199.5
+      }
+    ],
+    "expect_subtotal": 598.5,
+    "expect_grand_total": 658.5,
+    "expect_order_status": "pending_approval"
+  },
+  {
+    "id": "approve-order",
+    "category": "human_approval",
+    "action": "approve",
+    "expect_order_status": "approved"
+  },
+  {
+    "id": "reject-order",
+    "category": "human_approval",
+    "action": "reject",
+    "expect_order_status": "rejected"
+  },
+  {
+    "id": "double-decide-409",
+    "category": "human_approval",
+    "action": "double_decide",
+    "expect_status": 409
+  },
+  {
+    "id": "approve-missing-404",
+    "category": "human_approval",
+    "action": "approve_missing",
+    "expect_status": 404
+  },
+  {
+    "id": "approve-no-auth-401",
+    "category": "human_approval",
+    "action": "approve_no_auth",
+    "expect_status": 401
+  },
+  {
+    "id": "followup-due-done",
+    "category": "followup",
+    "action": "followup_flow"
+  },
+  {
+    "id": "followup-missing-lead-404",
+    "category": "followup",
+    "action": "followup_missing",
+    "expect_status": 404
+  },
+  {
+    "id": "followup-double-done-409",
+    "category": "followup",
+    "action": "followup_double_done",
+    "expect_status": 409
+  }
+]
