@@ -1,27 +1,24 @@
 # AI Business Automation Platform
 
-Lead + order automation backend that **n8n workflows call**, with a human-approval
-queue, follow-up scheduling, execution logs and an admin dashboard.
+Lead + order automation backend that **n8n workflows call** — with a human-approval queue, so nothing is confirmed without a person checking it.
 
-> **Demo project.** Seeded/example rows are sample data (`is_demo=true`, source
-> `demo-seed`). The ৳60 delivery fee is a demo value, not a real business rate.
-> No customers, revenue or performance metrics are claimed.
+**[▶ Live demo](https://ai-business-automation-platform-rmqc.onrender.com)** (Render free tier — first load may take ~50s) · [Demo video](docs/demo-video.mp4)
 
-## Problem → Solution → Result
+> **Headline result (measured 2026-12-24):** **30/31 = 96.8%** on a labelled eval of the real API — intent, scoring, validation, approval and follow-up behaviour. The one failure is documented below, not hidden.
+>
+> **Demo project.** Seeded/example rows are sample data (`is_demo=true`, source `demo-seed`). The ৳60 delivery fee is a demo value, not a real business rate. No customers, revenue or performance metrics are claimed. Stack: FastAPI · n8n · SQLAlchemy (SQLite/PostgreSQL) · Docker.
 
-**Problem:** Small businesses collect leads and orders through forms, chat and
-phone, then copy them into spreadsheets by hand. Replies are slow, orders get
-confirmed without checking, and nobody can see what the automation actually did.
+## The problem
 
-**Solution:** n8n workflows validate and enrich incoming leads/orders, then POST
-them to this FastAPI backend. Leads are intent-classified (Bangla + English
-keywords), scored 0–100 and given a draft reply. Orders wait in a
-**human-approval queue** — nothing is confirmed until an admin approves.
-Follow-ups are scheduled, and every intake/decision writes an execution log.
+Small businesses in Bangladesh collect leads and orders through forms, chat and phone, then copy them into spreadsheets by hand. Replies are slow, orders get confirmed without checking, follow-ups are forgotten, and nobody can see what the automation actually did. Full CRM software is often too expensive or too heavy for a small team — but a spreadsheet has no validation, no approval step and no audit trail.
 
-**Result:** One API + dashboard where an owner can see new leads by priority,
-approve/reject orders, track due follow-ups and audit automation logs.
-(Verified by the automated test suite below; no usage metrics are claimed.)
+## What I built
+
+- **Public intake APIs** for leads and orders that n8n workflows (or any form/webhook) POST to.
+- **Lead handling:** Bangladeshi phone validation, intent classification from Bangla + English + Banglish keywords, a transparent 0–100 score with priority, and a draft reply.
+- **Human-approval queue:** every order lands as `pending_approval`; an admin approves or rejects from the dashboard. Double-deciding returns 409 — the state machine does not allow silent overwrites.
+- **Follow-up scheduling** with a due list, and an **execution log** for every intake and decision, so the owner can audit what the automation did.
+- **Admin dashboard** (static HTML/JS, no build step) plus importable n8n workflow JSON in [`workflows/`](workflows/).
 
 ## Architecture
 
@@ -36,52 +33,67 @@ flowchart LR
   API -.->|optional stub, never fake-sent| Notify[Telegram / Email]
 ```
 
-Diagram source: [`docs/architecture/architecture.mmd`](docs/architecture/architecture.mmd)
+Diagram source: [`docs/architecture/architecture.mmd`](docs/architecture/architecture.mmd). Data flow: n8n validates and enriches at the edge, this backend owns state — scoring, approval, follow-ups, logs — so the business rules live in one tested place instead of being scattered across workflow nodes.
 
-## Tech stack
+## Key decisions & tradeoffs
 
-| Layer | Technology |
+- **Rules where money and state are decided, AI where language is.** Scoring, totals, approval transitions and validation are deterministic code; intent keywords and draft replies handle the language side. An optional LLM node ships in the n8n workflow **disabled** until the owner adds their own key — the system is useful with zero API keys.
+- **Human approval before confirmation.** Full auto-confirmation is faster and wrong for cash-on-delivery orders with bad phone numbers. The queue costs one click and prevents the expensive mistake.
+- **Transparent keyword scoring, not a black-box model.** Intent base score + keyword hits + urgency/budget signals, capped at 100, 70+ = high priority. The owner can read *why* a lead scored high — and the eval below shows exactly where this approach breaks.
+- **Notifications are honest stubs.** Telegram/email are never fake-sent: unconfigured logs `skipped: not configured`; configured logs `configured but not sent (demo stub)`. A demo that pretends to notify teaches the wrong lesson.
+- **SQLite by default, PostgreSQL by one env var** (`DATABASE_URL`) — free to run for a demo, a real database when it matters.
+
+## Measured results (2026-12-24)
+
+31 labelled cases in [`evals/cases.json`](evals/cases.json) run against the real API (throwaway SQLite DB, notifications unconfigured and honestly logged as skipped, no external keys). Labels were written before running. Reproduce: `python evals/run_evals.py`
+
+| Category | Result |
 |---|---|
-| Backend | Python 3.12, FastAPI, Pydantic validation |
-| Database | SQLAlchemy 2 — SQLite by default, PostgreSQL via `DATABASE_URL` |
-| Automation | n8n workflows in [`workflows/`](workflows/) (importable JSON) |
-| Dashboard | Static HTML/JS served by FastAPI (no build step) |
-| Auth | `X-API-Key` header for admin endpoints (env `ADMIN_API_KEY`) |
-| Tests / CI | pytest + httpx TestClient, GitHub Actions |
-| Deployment | Docker + docker-compose (optional n8n profile) |
+| Lead intent (English / Bangla / Banglish) | 9/10 = 90.0% |
+| Lead scoring / priority | 3/3 = 100% |
+| Input validation + admin auth | 8/8 = 100% |
+| Order totals | 2/2 = 100% |
+| Human approval transitions | 5/5 = 100% |
+| Follow-up due/done flow | 3/3 = 100% |
+| **Overall** | **30/31 = 96.8%** |
 
-## Quick start (local)
+Pytest: **15/15 pass** (`python -m pytest -q`), same suite in CI on every push.
+
+## What broke, and what I learned
+
+The one failing case: *"I need a refund for my order"* is classified `order` instead of `support`, because the keyword classifier ties 1–1 (`refund` vs `order`) and list order breaks the tie. I kept the case labelled as the failure it is instead of relabelling it to protect the score. The lesson is the honest boundary of keyword intent: transparent and free, but shallow on mixed-intent messages. Weighted keywords or an LLM classifier is the roadmap fix — with a fresh eval set to prove it, not the same cases re-used.
+
+## Honest limitations
+
+- This eval measures API behaviour on labelled demo cases. It is **not** a claim about real customer traffic, conversion, or revenue — there is no client deployment behind these numbers.
+- Single admin API key, no user accounts/roles yet; JWT + RBAC needed for multi-staff use.
+- Lead scoring is keyword logic, not an ML model; draft replies are templates until an LLM key is wired in.
+- Notifications are stubs (above). Google Sheets/CRM sync belongs in n8n nodes calling this API; not bundled, to avoid fake integrations.
+- n8n workflow import is documented but the eval does not cover a live n8n instance.
+
+## Roadmap
+
+Weighted/LLM intent classification with fresh-case re-test · real notification sender · role-based auth · CRM/Sheets n8n nodes · screenshots.
+
+## Quick start
 
 ```bash
 git clone https://github.com/ronimahabub2021/ai-business-automation-platform.git
 cd ai-business-automation-platform
-python -m venv .venv
-# Windows: .venv\Scripts\activate   |   macOS/Linux: source .venv/bin/activate
+python -m venv .venv   # Windows: .venv\Scripts\activate | macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 # set ADMIN_API_KEY to a long random value in your shell / .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open http://localhost:8000 (dashboard), http://localhost:8000/docs (API docs),
-http://localhost:8000/health. In the dashboard, paste your `ADMIN_API_KEY`,
-then click **Seed demo data** to load labelled sample rows.
-
-Try the public intake endpoints:
+Open http://localhost:8000 (dashboard), http://localhost:8000/docs, http://localhost:8000/health. Paste your `ADMIN_API_KEY` in the dashboard, then **Seed demo data** for labelled sample rows.
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/leads -H "Content-Type: application/json" \
-  --data-binary @examples/sample-lead.json
-curl -X POST http://localhost:8000/api/v1/orders -H "Content-Type: application/json" \
-  --data-binary @examples/sample-order.json
+curl -X POST http://localhost:8000/api/v1/leads -H "Content-Type: application/json" --data-binary @examples/sample-lead.json
+curl -X POST http://localhost:8000/api/v1/orders -H "Content-Type: application/json" --data-binary @examples/sample-order.json
 ```
 
-## Quick start (Docker)
-
-```bash
-ADMIN_API_KEY=change-me-to-a-long-random-value docker compose up --build
-# optional, also start n8n on :5678
-ADMIN_API_KEY=change-me-to-a-long-random-value docker compose --profile n8n up --build
-```
+Docker: `ADMIN_API_KEY=change-me-to-a-long-random-value docker compose up --build` (add `--profile n8n` to also start n8n on :5678).
 
 ## API overview
 
@@ -105,98 +117,23 @@ ADMIN_API_KEY=change-me-to-a-long-random-value docker compose --profile n8n up -
 
 ## n8n integration
 
-Import any file from [`workflows/`](workflows/) into n8n
-(Workflows → Import from file):
+Import from [`workflows/`](workflows/) (Workflows → Import from file):
+`01-ai-order-automation.json` (order intake → approval queue) ·
+`02-lead-capture-ai-reply.json` (lead intake, scoring, reply draft; optional LLM node disabled) ·
+`03-daily-reminder-telegram.json` (daily 9 AM Asia/Dhaka reminder; set your own bot credential/chat ID).
 
-1. `01-ai-order-automation.json` — webhook order intake, validation,
-   Bangla/English confirmation, then POSTs the order to this API's approval queue.
-2. `02-lead-capture-ai-reply.json` — webhook lead intake, intent scoring,
-   reply draft, then POSTs the lead to this API. Optional LLM node ships disabled.
-3. `03-daily-reminder-telegram.json` — daily 9 AM (Asia/Dhaka) Telegram reminder;
-   set your own bot credential and chat ID.
+HTTP nodes call `http://host.docker.internal:8000/...` (API on host, n8n in Docker) — adjust the host for your setup and replace the `YOUR_ADMIN_API_KEY` placeholder with your own key or an n8n Header Auth credential. Never commit real keys into workflow JSON.
 
-The HTTP nodes call `http://host.docker.internal:8000/...` (API on the host,
-n8n in Docker). Adjust the host if your setup differs, and replace the
-`YOUR_ADMIN_API_KEY` header placeholder with your own key or an n8n Header Auth
-credential. Never commit real keys into workflow JSON.
+## Environment & security
 
-## Environment variables
-
-See [`.env.example`](.env.example): `DATABASE_URL`, `ADMIN_API_KEY`,
-`CORS_ORIGINS`, and optional `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` /
-`SMTP_*` notification settings.
-
-**Notifications are honest stubs:** Telegram/email are never fake-sent. When
-unconfigured, logs record `skipped: not configured`; when configured, this demo
-build records `configured but not sent (demo stub)`. Wire a real sender or an
-n8n notification workflow before production use.
-
-## Tests
-
-```bash
-pip install -r requirements-dev.txt
-python -m pytest -q
-```
-
-The suite covers lead scoring/classification (English + Bangla), invalid phone
-rejection, order totals, approve/reject transitions and invalid-transition
-409s, admin auth, follow-up due/done flow, log writing, stats and demo seeding.
-CI runs the same suite on every push (`.github/workflows/ci.yml`).
-Measured 2026-12-24: **15/15 pytest tests pass.**
-
-## Evaluation (measured 2026-12-24)
-
-```bash
-python evals/run_evals.py
-```
-
-31 labelled cases in [`evals/cases.json`](evals/cases.json) run against the
-real API (throwaway SQLite DB, notifications unconfigured and honestly logged
-as skipped — no external keys or services). Case labels are human judgements
-of correct behaviour, written before running.
-
-| Category | Result |
-|---|---|
-| Lead intent (English / Bangla / Banglish) | 9/10 = 90.0% |
-| Lead scoring / priority | 3/3 = 100% |
-| Input validation + admin auth | 8/8 = 100% |
-| Order totals | 2/2 = 100% |
-| Human approval transitions | 5/5 = 100% |
-| Follow-up due/done flow | 3/3 = 100% |
-| **Overall** | **30/31 = 96.8%** |
-
-The one failure is documented, not hidden: *"I need a refund for my order"*
-is classified `order` instead of `support`, because the keyword classifier
-ties 1–1 (`refund` vs `order`) and list order breaks the tie. Keyword intent
-is transparent but shallow — an LLM classifier or weighted keywords is the
-roadmap fix. This eval measures API behaviour on labelled demo cases; it is
-not a claim about real customer traffic, conversion, or revenue.
-
-## Security notes
-
-- Admin endpoints require `X-API-Key`, compared in constant time.
-- The dev default key (`change-me-dev-key`) must be changed via `ADMIN_API_KEY`.
-- All queries go through SQLAlchemy ORM (parameterized); inputs are validated
-  by Pydantic. No secrets are committed; `.env` is gitignored.
-
-## Limitations & roadmap
-
-- Single API key, no user accounts/roles yet; add JWT + RBAC for multi-staff use.
-- Lead scoring is transparent keyword logic, not an ML model; an LLM reply node
-  is included in the n8n workflow but disabled until you add your own API key.
-- Notifications are stubs (above). Google Sheets/CRM sync belongs in n8n nodes
-  calling this API; not bundled to avoid fake integrations.
-- SQLite default suits demo/small scale; switch `DATABASE_URL` to PostgreSQL
-  (install a driver such as `psycopg`) for production.
-- Roadmap: live free-tier deployment, screenshots, demo video
-  (script ready in [`docs/demo-script.md`](docs/demo-script.md), video PENDING),
-  CRM/Sheets n8n nodes, role-based auth.
+See [`.env.example`](.env.example): `DATABASE_URL`, `ADMIN_API_KEY`, `CORS_ORIGINS`, optional `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `SMTP_*`. Admin endpoints require `X-API-Key`, compared in constant time; the dev default key must be changed. All queries go through SQLAlchemy ORM (parameterized), inputs validated by Pydantic, no secrets committed, `.env` gitignored.
 
 ## Author
 
-Md. Roni Mahabub — AI Engineer | AI Automation Engineer, Bangladesh
-GitHub: https://github.com/ronimahabub2021 ·
-LinkedIn: https://www.linkedin.com/in/ronimahabub ·
-Email: ronimahabub2021@gmail.com
+Md. Roni Mahabub — AI Engineer | AI Automation Engineer, Bangladesh ·
+[GitHub](https://github.com/ronimahabub2021) ·
+[LinkedIn](https://www.linkedin.com/in/ronimahabub) ·
+[Portfolio](https://ronimahabub2021.github.io/Roni-Mahabub/) ·
+ronimahabub2021@gmail.com
 
 MIT License — see [LICENSE](LICENSE).
