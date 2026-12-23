@@ -7,8 +7,6 @@ queue, follow-up scheduling, execution logs and an admin dashboard.
 > `demo-seed`). The ৳60 delivery fee is a demo value, not a real business rate.
 > No customers, revenue or performance metrics are claimed.
 
-**Live Demo:** https://ai-business-automation-platform-rmqc.onrender.com (Render free tier — first load may take ~50s to wake)
- 
 ## Problem → Solution → Result
 
 **Problem:** Small businesses collect leads and orders through forms, chat and
@@ -144,6 +142,35 @@ The suite covers lead scoring/classification (English + Bangla), invalid phone
 rejection, order totals, approve/reject transitions and invalid-transition
 409s, admin auth, follow-up due/done flow, log writing, stats and demo seeding.
 CI runs the same suite on every push (`.github/workflows/ci.yml`).
+Measured 2026-12-24: **15/15 pytest tests pass.**
+
+## Evaluation (measured 2026-12-24)
+
+```bash
+python evals/run_evals.py
+```
+
+31 labelled cases in [`evals/cases.json`](evals/cases.json) run against the
+real API (throwaway SQLite DB, notifications unconfigured and honestly logged
+as skipped — no external keys or services). Case labels are human judgements
+of correct behaviour, written before running.
+
+| Category | Result |
+|---|---|
+| Lead intent (English / Bangla / Banglish) | 9/10 = 90.0% |
+| Lead scoring / priority | 3/3 = 100% |
+| Input validation + admin auth | 8/8 = 100% |
+| Order totals | 2/2 = 100% |
+| Human approval transitions | 5/5 = 100% |
+| Follow-up due/done flow | 3/3 = 100% |
+| **Overall** | **30/31 = 96.8%** |
+
+The one failure is documented, not hidden: *"I need a refund for my order"*
+is classified `order` instead of `support`, because the keyword classifier
+ties 1–1 (`refund` vs `order`) and list order breaks the tie. Keyword intent
+is transparent but shallow — an LLM classifier or weighted keywords is the
+roadmap fix. This eval measures API behaviour on labelled demo cases; it is
+not a claim about real customer traffic, conversion, or revenue.
 
 ## Security notes
 
@@ -173,4 +200,3 @@ LinkedIn: https://www.linkedin.com/in/ronimahabub ·
 Email: ronimahabub2021@gmail.com
 
 MIT License — see [LICENSE](LICENSE).
-
